@@ -41,9 +41,9 @@ class InAppPurchase extends Model
 
     public function getPlanAttribute()
     {
-        if (env('APP_ENV') == 'production') {
+        if (config('app.env') == 'production') {
             $lists = iapListProd($this->user);
-        } elseif (env('APP_ENV') == 'staging') {
+        } elseif (config('app.env') == 'staging') {
             $lists = iapListStagging($this->user);
         } else {
             $lists = iapLists($this->user);

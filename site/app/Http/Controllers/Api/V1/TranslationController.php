@@ -21,7 +21,7 @@ class TranslationController extends BaseController
                 'q' => $sourceText,
                 'source' => $sourceLang,
                 'target' => $targetLang,
-                'key' => env('GOOGLE_TRANSLATE_API_KEY'), // Replace with your actual API key
+                'key' => config('services.google.translate_api_key'), // Google Translate API key
             ];
             // Send GET request to Google Translate API
             $response = Http::get($url, $queryParams);

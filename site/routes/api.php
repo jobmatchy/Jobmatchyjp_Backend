@@ -18,6 +18,14 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
+// Health check endpoint for monitoring
+Route::get('/health', function () {
+    return response()->json([
+        'status' => 'ok',
+        'timestamp' => now()->toIso8601String(),
+    ]);
+});
+
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
 });

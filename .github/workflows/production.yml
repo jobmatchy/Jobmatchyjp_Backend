@@ -1,21 +1,33 @@
 name: deploy to production
 
-on: [push]
+on:
+  push:
+    branches:
+      - production
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/production'
-    runs-on: [ubuntu-latest]
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v1
+      - uses: actions/checkout@v4
 
-      - name: executing remote ssh commands using password
-        uses: appleboy/ssh-action@v1.0.0
+      - name: Deploy to production server via SSH key
+        uses: appleboy/ssh-action@v1.0.3
         with:
-            host: ${{ secrets.SERVER_IP_PRODUCTION }}
-            username: ${{ secrets.SERVER_USERNAME_PRODUCTION }}
-            password: ${{ secrets.SERVER_PASSWORD_PRODUCTION }}
-            script: cd ${{ secrets.PROJECT_PATH_PRODUCTION }} && git remote set-url origin git@github.com:gamenic-nabin/job-matchy-api.git && git pull https://${{ secrets.GIT_USERNAME }}:${{ secrets.GIT_PASSWORD }}@github.com/gamenic-nabin/job-matchy-api.git production
+          host: 13.234.138.120
+          username: ubuntu
+          key: ${{ secrets.SSH_PRIVATE_KEY_PRODUCTION }}
+          script: |
+            cd /var/www/jobmatchylaravel
+            git fetch origin production
+            sudo -u deployuser git reset --hard origin/production
+            cd site
+            sudo -u deployuser composer install --no-dev --optimize-autoloader
+            sudo -u deployuser php artisan migrate --force
+            sudo -u deployuser php artisan config:cache
+            sudo -u deployuser php artisan route:cache
+            sudo -u deployuser php artisan view:cache
+            sudo -u deployuser php artisan queue:restart
             
 
 
