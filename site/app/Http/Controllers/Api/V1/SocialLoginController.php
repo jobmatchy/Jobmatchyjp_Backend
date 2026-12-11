@@ -2,13 +2,13 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Http\Controllers\Api\V1\Auth\AppleLoginController;
 use App\Http\Requests\V1\Social\SocialLoginRequest;
 use App\Http\Resources\V1\Company\CompanyDetailsResource;
 use App\Http\Resources\V1\Jobseeker\JobseekerDetailsResource;
 use App\Http\Resources\V1\User\UserDetailsResources;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Redis;
 use Laravel\Socialite\Facades\Socialite;
 
@@ -34,20 +34,50 @@ class SocialLoginController extends BaseController
                 $id = $google->getId();
                 $username = ($google->name) ? $google->name : null;
             } elseif ($provider == 'FACEBOOK') {
-                // this is for facebook
                 $providerID = 'facebook_id';
-                $facebook = Socialite::driver('facebook')->with($parameters)->scopes(['email', 'phone', 'public_profile'])->stateless()->userFromToken($token);
+                $appId = (string) config('services.facebook.client_id');
+                $appSecret = (string) config('services.facebook.client_secret');
+                $metadata = Http::withToken($appId.'|'.$appSecret)
+                    ->timeout(10)
+                    ->get('https://graph.facebook.com/debug_token', ['input_token' => $token])
+                    ->json('data');
+
+                if ($appId === '' || $appSecret === '' ||
+                    ($metadata['is_valid'] ?? false) !== true ||
+                    ($metadata['type'] ?? null) !== 'USER' ||
+                    (string) ($metadata['app_id'] ?? '') !== $appId) {
+                    return $this->errors(['message' => 'Invalid Facebook login token.'], 400);
+                }
+
+                $facebook = Socialite::driver('facebook')->userFromToken($token);
+                $id = $facebook->getId();
+                if (!$id || (string) $id !== (string) ($metadata['user_id'] ?? '')) {
+                    return $this->errors(['message' => 'Invalid Facebook login token.'], 400);
+                }
 
                 $email = $facebook->getEmail();
-                $phone = isset($facebook->user['phone']) ? $facebook->user['phone'] : null;
-                $id = $facebook->getId();
-                $username = ($facebook->name) ? $facebook->name : null;
+                $phone = null;
+                $username = $facebook->getName();
             } elseif ($provider == 'APPLE') {
-                // this is for apple
                 $providerID = 'apple_id';
-                $user = AppleLoginController::appleLogin($request);
-                $id = $user->apple_id;
-                $username = $request->first_name.' '.$request->last_name;
+                $apple = Socialite::driver('apple')->userByIdentityToken($token);
+                $claims = $apple->getRaw();
+                $allowedAudiences = array_filter([
+                    config('services.apple.client_id'),
+                    config('services.apple.web_client_id'),
+                ]);
+
+                if (!$apple->getId() || empty($claims['exp']) ||
+                    !array_intersect($allowedAudiences, (array) ($claims['aud'] ?? []))) {
+                    return $this->errors(['message' => 'Invalid Apple login token.'], 400);
+                }
+
+                $id = $apple->getId();
+                $email = in_array($claims['email_verified'] ?? false, [true, 'true'], true)
+                    ? $apple->getEmail()
+                    : null;
+                $phone = null;
+                $username = trim($request->first_name.' '.$request->last_name);
             }
 
             $user = User::where($providerID, $id)->first();
@@ -61,7 +91,12 @@ class SocialLoginController extends BaseController
 
                 $input[$providerID] = $id;
 
-                $us = User::where('email', $email)->first();
+                $us = $email ? User::where('email', $email)->first() : null;
+
+                if ($us && $provider !== 'GOOGLE' && $us->{$providerID} &&
+                    (string) $us->{$providerID} !== (string) $id) {
+                    return $this->errors(['message' => 'This email is linked to another account with this provider.'], 400);
+                }
 
                 if ($us) {
                     $us->update([$providerID => $id]);
@@ -101,6 +136,10 @@ class SocialLoginController extends BaseController
 
             return $this->success($data, 'Login Successful');
         } catch (\Exception $e) {
+            if (in_array($request->provider, ['APPLE', 'FACEBOOK'], true)) {
+                return $this->errors(['message' => 'Social login failed.'], 400);
+            }
+
             return $this->errors(['message' => $e->getMessage()], 400);
         }
     }

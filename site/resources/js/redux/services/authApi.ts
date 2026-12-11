@@ -255,6 +255,8 @@ export interface ISocialAuthParams {
   user_type: UserType;
   provider: SOCIALPROVIDER;
   token: string;
+  first_name?: string;
+  last_name?: string;
 }
 
 export enum SOCIALPROVIDER {

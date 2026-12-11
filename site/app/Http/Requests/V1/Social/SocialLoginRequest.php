@@ -22,8 +22,10 @@ class SocialLoginRequest extends CustomFormRequest
     public function rules(): array
     {
         return [
-            'provider' => 'required',
-            'token' => 'required',
+            'provider' => ['required', 'in:GOOGLE,FACEBOOK,APPLE'],
+            'token' => ['required', 'string'],
+            'first_name' => ['nullable', 'string'],
+            'last_name' => ['nullable', 'string'],
             'user_type' => ['required', 'integer', 'in:1,2'],
         ];
     }

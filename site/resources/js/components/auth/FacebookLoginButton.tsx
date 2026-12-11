@@ -50,7 +50,7 @@ const FacebookLoginButton = () => {
         provider: SOCIALPROVIDER.FACEBOOK,
         user_type: userType,
         token,
-      });
+      }).unwrap().catch(() => showError(t('facebook.loginFailed')));
     } else {
       showError(t('facebook.loginFailed'));
     }
@@ -60,12 +60,9 @@ const FacebookLoginButton = () => {
     <FacebookLogin
       appId={VITE_FACEBOOK_APP_ID}
       autoLoad={false}
-      fields="name,email"
+      loginOptions={{ scope: 'public_profile,email' }}
       onSuccess={handleGetFbToken}
-      onFail={(error: any) => {
-        console.log('Login Failed!', error);
-        showError(t('facebook.loginFailed'));
-      }}
+      onFail={() => showError(t('facebook.loginFailed'))}
       render={renderProps => (
         <IconButton onClick={renderProps.onClick} disabled={isLoading}>
           <FacebookLogo width={32} height={32} />

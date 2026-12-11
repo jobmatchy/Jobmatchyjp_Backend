@@ -14,7 +14,7 @@ import {
   PasswordInput,
   Title,
 } from '@components/common';
-import { FacebookLoginButton, GoogleLoginButton } from '@components/auth';
+import { AppleLoginButton, FacebookLoginButton, GoogleLoginButton } from '@components/auth';
 
 // Hooks
 import useUserProfile from '@customHooks/useUserProfile';
@@ -143,7 +143,9 @@ const Login = () => {
           className="mt-6"
         />
         <div className="flex flex-wrap gap-4 justify-center items-center my-4">
-          <FacebookLoginButton />
+          {import.meta.env.VITE_FACEBOOK_APP_ID && <FacebookLoginButton />}
+          {import.meta.env.VITE_APPLE_SERVICE_ID &&
+            import.meta.env.VITE_APPLE_REDIRECT_URL && <AppleLoginButton />}
           <GoogleLoginButton />
         </div>
         <div className="flex flex-wrap items-center justify-center">

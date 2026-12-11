@@ -1,7 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
-import AppleSignin from 'react-apple-signin-auth';
+import AppleSignin, { AppleAuthResponse } from 'react-apple-signin-auth';
 
 // Components
 import { IconButton } from '@components/common';
@@ -27,7 +27,7 @@ const AppleLoginButton = () => {
   const [appleLogin, { data, isLoading, isSuccess }] = useSocialAuthMutation();
   const { handleSetProfileData } = useJobSeekerProfileInput();
 
-  // When Facebook login is success, set token and user data in redux state
+  const [state] = useState(() => window.crypto.randomUUID());
   useEffect(() => {
     if (isSuccess && data) {
       handleSetAuthData({
@@ -53,9 +53,7 @@ const AppleLoginButton = () => {
         /** Apple's redirectURI */
         redirectURI: VITE_APPLE_REDIRECT_URL,
         /** State string that is returned with the apple response */
-        state: 'state',
-        /** Nonce */
-        nonce: 'nonce',
+        state,
         /** Uses popup auth instead of redirection */
         usePopup: true,
       }}
@@ -63,22 +61,22 @@ const AppleLoginButton = () => {
       /** Removes default style tag */
       noDefaultStyle={false}
       /** Called upon signin success in case authOptions.usePopup = true -- which means auth is handled client side */
-      onSuccess={(response: any) => {
-        console.log(response);
-        const token = response.authorization?.id_token;
-        if (token) {
-          appleLogin({
-            provider: SOCIALPROVIDER.APPLE,
-            user_type: userType,
-            token,
-          });
+      onSuccess={(response: AppleAuthResponse) => {
+        const { id_token: token, state: returnedState } = response.authorization;
+        if (!token || returnedState !== state) {
+          showError(t('somethingWrong'));
+          return;
         }
+
+        appleLogin({
+          provider: SOCIALPROVIDER.APPLE,
+          user_type: userType,
+          token,
+          first_name: response.user?.name?.firstName,
+          last_name: response.user?.name?.lastName,
+        }).unwrap().catch(() => showError(t('somethingWrong')));
       }}
-      /** Called upon signin error */
-      onError={(error: any) => {
-        console.log('apple login error', error);
-        showError(t('somethingWrong'));
-      }}
+      onError={() => showError(t('somethingWrong'))}
       /** Skips loading the apple script if true */
       skipScript={false}
       render={({ onClick }: any) => (
