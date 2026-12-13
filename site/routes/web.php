@@ -30,7 +30,7 @@ Route::group(['prefix' => 'esewa'], function () {
 
 Route::get('/{any}', function () {
     return view('home');
-})->where('any', '^(?!api).*$')->middleware('basic_auth');
+})->where('any', '^(?!api|build).*$')->middleware('basic_auth');
 
 Route::get('term-conditions', function () {
     return view('term-conditions');
